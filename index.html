@@ -1,0 +1,1526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tic-Tac-Toe AI — Strategy Game</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #252836;
+      --border: #2e3347;
+      --accent: #6c63ff;
+      --accent2: #ff6584;
+      --x-color: #6c63ff;
+      --o-color: #ff6584;
+      --text: #e2e8f0;
+      --text-muted: #8892a4;
+      --pass: #22c55e;
+      --fail: #ef4444;
+      --warn: #f59e0b;
+      --radius: 12px;
+      --radius-sm: 8px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    header h1 { font-size: 1.3rem; font-weight: 700; }
+    header .badge {
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.7rem;
+      padding: 3px 8px;
+      border-radius: 20px;
+      font-weight: 600;
+      letter-spacing: .5px;
+    }
+
+    /* ── Tabs ── */
+    .tabs {
+      display: flex;
+      gap: 4px;
+      padding: 16px 24px 0;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .tab-btn {
+      padding: 10px 20px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.95rem;
+      font-weight: 500;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: all .15s;
+    }
+    .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .tab-btn:hover:not(.active) { color: var(--text); }
+
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    /* ── Layout ── */
+    .container { max-width: 1100px; margin: 0 auto; padding: 32px 24px; }
+
+    /* ── Game UI ── */
+    .game-layout {
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      gap: 32px;
+      align-items: start;
+    }
+    @media (max-width: 700px) {
+      .game-layout { grid-template-columns: 1fr; }
+    }
+    .board-wrap { display: flex; flex-direction: column; align-items: center; gap: 24px; }
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      width: min(360px, 90vw);
+    }
+    .cell {
+      aspect-ratio: 1;
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 2.8rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: background .12s, transform .1s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+    }
+    .cell:hover:not(.taken):not(.disabled) {
+      background: var(--surface2);
+      transform: scale(1.04);
+    }
+    .cell.taken { cursor: default; }
+    .cell.x-cell { color: var(--x-color); }
+    .cell.o-cell { color: var(--o-color); }
+    .cell.win-cell { background: var(--surface2); box-shadow: 0 0 0 2px var(--accent); }
+    .cell.disabled { pointer-events: none; }
+
+    .status-bar {
+      text-align: center;
+      font-size: 1.1rem;
+      font-weight: 600;
+      min-height: 1.5em;
+      color: var(--text);
+    }
+    .status-bar .won-x { color: var(--x-color); }
+    .status-bar .won-o { color: var(--o-color); }
+
+    .side-panel { display: flex; flex-direction: column; gap: 16px; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+    .card h3 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: .8px; color: var(--text-muted); margin-bottom: 14px; }
+
+    .score-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .score-label { font-size: 0.9rem; }
+    .score-val { font-size: 1.4rem; font-weight: 700; }
+    .score-x { color: var(--x-color); }
+    .score-o { color: var(--o-color); }
+    .score-tie { color: var(--text-muted); }
+
+    .btn {
+      width: 100%;
+      padding: 10px 20px;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity .15s, transform .1s;
+    }
+    .btn:hover { opacity: .88; transform: translateY(-1px); }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-secondary { background: var(--surface2); color: var(--text); margin-top: 8px; }
+
+    .mode-btns { display: flex; gap: 8px; margin-bottom: 12px; }
+    .mode-btn {
+      flex: 1;
+      padding: 8px;
+      border: 2px solid var(--border);
+      background: transparent;
+      color: var(--text-muted);
+      border-radius: var(--radius-sm);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .mode-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(108,99,255,.1); }
+
+    .thinking-indicator {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+    .thinking-indicator.show { display: flex; }
+    .dot {
+      width: 6px; height: 6px;
+      background: var(--accent);
+      border-radius: 50%;
+      animation: pulse 1.2s infinite;
+    }
+    .dot:nth-child(2) { animation-delay: .2s; }
+    .dot:nth-child(3) { animation-delay: .4s; }
+    @keyframes pulse {
+      0%, 60%, 100% { opacity: .3; transform: scale(.8); }
+      30% { opacity: 1; transform: scale(1.2); }
+    }
+
+    .move-log {
+      max-height: 180px;
+      overflow-y: auto;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      font-family: monospace;
+      line-height: 1.6;
+    }
+    .move-log .log-x { color: var(--x-color); }
+    .move-log .log-o { color: var(--o-color); }
+
+    /* ── Tests UI ── */
+    .tests-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .run-btn {
+      padding: 10px 28px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity .15s;
+    }
+    .run-btn:hover { opacity: .85; }
+
+    .summary-bar {
+      display: flex;
+      gap: 16px;
+      margin-bottom: 28px;
+      flex-wrap: wrap;
+    }
+    .summary-pill {
+      padding: 6px 16px;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      font-weight: 700;
+    }
+    .pill-pass { background: rgba(34,197,94,.15); color: var(--pass); }
+    .pill-fail { background: rgba(239,68,68,.15); color: var(--fail); }
+    .pill-total { background: var(--surface); color: var(--text-muted); }
+
+    .suite-section { margin-bottom: 32px; }
+    .suite-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: .6px;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .test-list { display: flex; flex-direction: column; gap: 6px; }
+    .test-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 12px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 0.88rem;
+    }
+    .test-item.pass { border-left: 3px solid var(--pass); }
+    .test-item.fail { border-left: 3px solid var(--fail); }
+    .test-item.running { border-left: 3px solid var(--warn); opacity: .7; }
+    .test-icon { font-size: 1rem; line-height: 1.4; flex-shrink: 0; }
+    .test-name { font-weight: 600; color: var(--text); }
+    .test-desc { color: var(--text-muted); margin-top: 2px; font-size: 0.82rem; }
+    .test-err {
+      margin-top: 6px;
+      padding: 6px 10px;
+      background: rgba(239,68,68,.1);
+      border-radius: 4px;
+      color: var(--fail);
+      font-family: monospace;
+      font-size: 0.8rem;
+    }
+
+    /* ── Source Explorer ── */
+    .source-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 20px;
+    }
+    .source-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .source-card-header {
+      padding: 14px 18px;
+      background: var(--surface2);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .source-card-header .lang { font-size: 0.72rem; background: var(--accent); color: #fff; padding: 2px 8px; border-radius: 10px; font-weight: 700; }
+    .source-card-header h4 { font-size: 0.95rem; }
+    pre {
+      padding: 16px 18px;
+      font-size: 0.78rem;
+      line-height: 1.6;
+      overflow-x: auto;
+      color: #a9b7c6;
+      tab-size: 2;
+    }
+    .kw { color: #cc7832; }
+    .type { color: #6897bb; }
+    .fn { color: #ffc66d; }
+    .cm { color: #808080; font-style: italic; }
+    .str { color: #6a8759; }
+    .num { color: #6897bb; }
+
+    /* ── Scrollbar ── */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Tic-Tac-Toe AI Strategy Game</h1>
+  <span class="badge">Minimax + α-β Pruning</span>
+</header>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="switchTab('game', this)">Play Game</button>
+  <button class="tab-btn" onclick="switchTab('tests', this)">Test Suite</button>
+  <button class="tab-btn" onclick="switchTab('source', this)">Source Analysis</button>
+</div>
+
+<!-- ========== GAME TAB ========== -->
+<div id="tab-game" class="tab-pane active">
+  <div class="container">
+    <div class="game-layout">
+      <div class="board-wrap">
+        <div id="status" class="status-bar">Your turn — play X</div>
+        <div class="board" id="board"></div>
+        <div class="thinking-indicator" id="thinking">
+          <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+          <span>AI is thinking…</span>
+        </div>
+      </div>
+
+      <div class="side-panel">
+        <div class="card">
+          <h3>Game Mode</h3>
+          <div class="mode-btns">
+            <button class="mode-btn active" id="btn-hvb" onclick="setMode('hvb')">Human vs AI</button>
+            <button class="mode-btn" id="btn-bvb" onclick="setMode('bvb')">AI vs AI</button>
+            <button class="mode-btn" id="btn-hvh" onclick="setMode('hvh')">Human vs Human</button>
+          </div>
+          <button class="btn btn-primary" onclick="resetGame()">New Game</button>
+          <button class="btn btn-secondary" onclick="autoPlayAll()">Watch 10 AI Games</button>
+        </div>
+
+        <div class="card">
+          <h3>Score</h3>
+          <div class="score-row">
+            <span class="score-label">X (You)</span>
+            <span class="score-val score-x" id="score-x">0</span>
+          </div>
+          <div class="score-row">
+            <span class="score-label">O (AI)</span>
+            <span class="score-val score-o" id="score-o">0</span>
+          </div>
+          <div class="score-row">
+            <span class="score-label">Draws</span>
+            <span class="score-val score-tie" id="score-tie">0</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Move Log</h3>
+          <div class="move-log" id="move-log"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== TESTS TAB ========== -->
+<div id="tab-tests" class="tab-pane">
+  <div class="container">
+    <div class="tests-header">
+      <div>
+        <h2 style="font-size:1.4rem;font-weight:700">Test Suite</h2>
+        <p style="color:var(--text-muted);font-size:.9rem;margin-top:4px">
+          Comprehensive verification of the JavaScript port — board logic, win detection, AI minimax, alpha-beta pruning, and gameplay.
+        </p>
+      </div>
+      <button class="run-btn" id="run-btn" onclick="runAllTests()">▶ Run All Tests</button>
+    </div>
+    <div class="summary-bar" id="summary" style="display:none"></div>
+    <div id="test-output"></div>
+  </div>
+</div>
+
+<!-- ========== SOURCE TAB ========== -->
+<div id="tab-source" class="tab-pane">
+  <div class="container">
+    <h2 style="font-size:1.3rem;font-weight:700;margin-bottom:8px">Source Analysis</h2>
+    <p style="color:var(--text-muted);font-size:.9rem;margin-bottom:28px">
+      Annotated JavaScript port faithful to the original Java implementation in
+      <code>src/TicTacToe/</code>. Includes an analysis of the minimax algorithm,
+      alpha-beta pruning, and a notable quirk in the diagonal win-check.
+    </p>
+
+    <div class="source-grid">
+      <div class="source-card">
+        <div class="source-card-header">
+          <span class="lang">JS ← Java</span>
+          <h4>TicTacToe Board</h4>
+        </div>
+<pre><span class="cm">// Ported from TicTacToe.java</span>
+<span class="kw">class</span> <span class="type">TicTacToe</span> {
+  <span class="kw">static</span> BOARD_SIZE = <span class="num">3</span>;
+
+  <span class="fn">constructor</span>() {
+    <span class="cm">// Fill 3×3 with SPACE tiles</span>
+    <span class="kw">this</span>.board = Array.from(
+      {length: <span class="num">3</span>},
+      () => Array(<span class="num">3</span>).fill(<span class="str">'SPACE'</span>)
+    );
+  }
+
+  <span class="cm">/* setTile — validates bounds + vacancy */</span>
+  <span class="fn">setTile</span>(row, col, tile) {
+    <span class="kw">if</span> (row &lt; <span class="num">0</span> || row >= <span class="num">3</span> ||
+        col &lt; <span class="num">0</span> || col >= <span class="num">3</span>) <span class="kw">return false</span>;
+    <span class="kw">if</span> (<span class="kw">this</span>.board[row][col] !== <span class="str">'SPACE'</span>) <span class="kw">return false</span>;
+    <span class="kw">this</span>.board[row][col] = tile;
+    <span class="kw">return true</span>;
+  }
+
+  <span class="cm">/* isWinner — rows, cols, diagonals */</span>
+  <span class="fn">isWinner</span>(tile) {
+    <span class="kw">const</span> b = <span class="kw">this</span>.board, N = <span class="num">3</span>;
+    <span class="cm">// rows</span>
+    <span class="kw">for</span> (<span class="kw">let</span> i=<span class="num">0</span>; i&lt;N; i++)
+      <span class="kw">if</span> (b[i].every(c => c===tile)) <span class="kw">return true</span>;
+    <span class="cm">// cols</span>
+    <span class="kw">for</span> (<span class="kw">let</span> j=<span class="num">0</span>; j&lt;N; j++)
+      <span class="kw">if</span> ([<span class="num">0</span>,<span class="num">1</span>,<span class="num">2</span>].every(i=>b[i][j]===tile)) <span class="kw">return true</span>;
+    <span class="cm">// main diagonal (0,0)(1,1)(2,2)</span>
+    <span class="kw">if</span> ([<span class="num">0</span>,<span class="num">1</span>,<span class="num">2</span>].every(i=>b[i][i]===tile)) <span class="kw">return true</span>;
+    <span class="cm">// anti-diagonal (0,2)(1,1)(2,0)</span>
+    <span class="kw">if</span> ([<span class="num">0</span>,<span class="num">1</span>,<span class="num">2</span>].every(i=>b[i][N-<span class="num">1</span>-i]===tile)) <span class="kw">return true</span>;
+    <span class="kw">return false</span>;
+  }
+}</pre>
+      </div>
+
+      <div class="source-card">
+        <div class="source-card-header">
+          <span class="lang">JS ← Java</span>
+          <h4>Bot — Minimax + α-β</h4>
+        </div>
+<pre><span class="cm">// Ported from Bot.java</span>
+<span class="fn">minMax</span>(board, depth, alpha, beta, isMax) {
+  <span class="kw">const</span> opp = opposite(tile);
+
+  <span class="cm">// Terminal states</span>
+  <span class="kw">if</span> (board.isWinner(tile))   <span class="kw">return</span> <span class="num">10</span> - depth;
+  <span class="kw">if</span> (board.isWinner(opp))    <span class="kw">return</span> -<span class="num">10</span> + depth;
+  <span class="kw">if</span> (board.isFilled())       <span class="kw">return</span> <span class="num">0</span>;
+
+  <span class="kw">if</span> (isMax) {
+    <span class="kw">let</span> low = -Infinity;
+    <span class="kw">outer</span>:
+    <span class="kw">for</span> (<span class="kw">let</span> i=<span class="num">0</span>; i&lt;<span class="num">3</span>; i++) {
+      <span class="kw">for</span> (<span class="kw">let</span> j=<span class="num">0</span>; j&lt;<span class="num">3</span>; j++) {
+        <span class="kw">if</span> (board.setTile(i,j,tile)) {
+          low = Math.max(low,
+            minMax(board, depth+<span class="num">1</span>, alpha, beta, <span class="kw">false</span>));
+          alpha = Math.max(low, alpha);
+          board.clearTile(i,j);
+          <span class="kw">if</span> (alpha >= beta) <span class="kw">break outer</span>; <span class="cm">// β-cutoff</span>
+        }
+      }
+    }
+    <span class="kw">return</span> low;
+  } <span class="kw">else</span> {
+    <span class="kw">let</span> high = +Infinity;
+    <span class="kw">outer</span>:
+    <span class="kw">for</span> (<span class="kw">let</span> i=<span class="num">0</span>; i&lt;<span class="num">3</span>; i++) {
+      <span class="kw">for</span> (<span class="kw">let</span> j=<span class="num">0</span>; j&lt;<span class="num">3</span>; j++) {
+        <span class="kw">if</span> (board.setTile(i,j,opp)) {
+          high = Math.min(high,
+            minMax(board, depth+<span class="num">1</span>, alpha, beta, <span class="kw">true</span>));
+          beta = Math.min(high, beta);
+          board.clearTile(i,j);
+          <span class="kw">if</span> (alpha >= beta) <span class="kw">break outer</span>; <span class="cm">// α-cutoff</span>
+        }
+      }
+    }
+    <span class="kw">return</span> high;
+  }
+}</pre>
+      </div>
+
+      <div class="source-card" style="grid-column: 1 / -1">
+        <div class="source-card-header">
+          <span class="lang" style="background:var(--warn);color:#000">QUIRK</span>
+          <h4>Diagonal Check — Redundant Outer Loop in Java Source</h4>
+        </div>
+<pre><span class="cm">// Original Java (TicTacToe.java lines 113–120)</span>
+<span class="cm">// The outer loop variable `i` is NEVER used inside the body.</span>
+<span class="cm">// The loop always exits on the first iteration via either</span>
+<span class="cm">// `return true` or `break diaLoop`, so i=1 is never reached.</span>
+
+diaLoop: <span class="kw">for</span>(<span class="type">int</span> i = <span class="num">0</span>; i &lt; <span class="num">2</span>; i++) {         <span class="cm">// ← i unused!</span>
+    <span class="kw">for</span>(<span class="type">int</span> j = <span class="num">0</span>; j &lt; BOARD_SIZE; j++) {
+        <span class="kw">if</span> (getTile(j, j) != tile)             <span class="cm">// only checks main diag</span>
+            <span class="kw">break</span> diaLoop;
+    }
+    <span class="kw">return true</span>;
+}
+
+<span class="cm">// Same pattern for revLoop (anti-diagonal).</span>
+<span class="cm">// Functionally correct — the outer loop is dead code that</span>
+<span class="cm">// could simply be removed. The JS port uses the cleaner:</span>
+<span class="cm">//   [0,1,2].every(i => board[i][i] === tile)   ← main diag</span>
+<span class="cm">//   [0,1,2].every(i => board[i][2-i] === tile)  ← anti-diag</span>
+
+<span class="cm">// Scoring — encourages fast wins, discourages fast losses:</span>
+<span class="cm">//   Bot wins  → +10 − depth  (bigger reward for quicker win)</span>
+<span class="cm">//   Bot loses → −10 + depth  (smaller penalty for lasting longer)</span>
+<span class="cm">//   Draw      → 0</span></pre>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+//  CORE ENGINE  (faithful JS port of the Java source)
+// ═══════════════════════════════════════════════════════════════
+const TILE = { X: 'X', O: 'O', SPACE: 'SPACE' };
+const opposite = t => t === TILE.X ? TILE.O : TILE.X;
+const BOARD_SIZE = 3;
+
+class TicTacToe {
+  constructor(src) {
+    if (src) {
+      // deep-copy constructor  (mirrors Java's copy constructor)
+      this.board = src.board.map(r => [...r]);
+    } else {
+      this.board = Array.from({ length: BOARD_SIZE }, () =>
+        Array(BOARD_SIZE).fill(TILE.SPACE));
+    }
+  }
+
+  setTile(row, col, tile) {
+    if (row < 0 || row >= BOARD_SIZE || col < 0 || col >= BOARD_SIZE) return false;
+    if (this.board[row][col] !== TILE.SPACE) return false;
+    this.board[row][col] = tile;
+    return true;
+  }
+
+  getTile(row, col) {
+    if (row < 0 || row >= BOARD_SIZE || col < 0 || col >= BOARD_SIZE) return null;
+    return this.board[row][col];
+  }
+
+  clearTile(row, col) {
+    this.board[row][col] = TILE.SPACE;
+  }
+
+  clearBoard() {
+    this.board = Array.from({ length: BOARD_SIZE }, () =>
+      Array(BOARD_SIZE).fill(TILE.SPACE));
+  }
+
+  isFilled() {
+    return this.board.every(row => row.every(c => c !== TILE.SPACE));
+  }
+
+  // Mirrors the Java isWinner logic exactly (including the
+  // functionally-equivalent simplified diagonal checks).
+  isWinner(tile) {
+    const b = this.board, N = BOARD_SIZE;
+    // rows
+    for (let i = 0; i < N; i++)
+      if (b[i].every(c => c === tile)) return true;
+    // cols
+    for (let j = 0; j < N; j++)
+      if ([0, 1, 2].every(i => b[i][j] === tile)) return true;
+    // main diagonal  (0,0)(1,1)(2,2)
+    if ([0, 1, 2].every(i => b[i][i] === tile)) return true;
+    // anti-diagonal  (0,2)(1,1)(2,0)
+    if ([0, 1, 2].every(i => b[i][N - 1 - i] === tile)) return true;
+    return false;
+  }
+
+  emptyCells() {
+    const cells = [];
+    for (let i = 0; i < BOARD_SIZE; i++)
+      for (let j = 0; j < BOARD_SIZE; j++)
+        if (this.board[i][j] === TILE.SPACE) cells.push([i, j]);
+    return cells;
+  }
+}
+
+// Bot — minimax with alpha-beta pruning (mirrors Bot.java exactly)
+class Bot {
+  constructor(tile) {
+    this.tile = tile;
+    this.opponent = opposite(tile);
+  }
+
+  getBestMove(board) {
+    let best = -Infinity;
+    const bestMoves = [];
+
+    for (let i = 0; i < BOARD_SIZE; i++) {
+      for (let j = 0; j < BOARD_SIZE; j++) {
+        if (board.setTile(i, j, this.tile)) {
+          const value = this.minMax(board, 0, -Infinity, Infinity, false);
+          board.clearTile(i, j);
+          if (value > best) {
+            best = value;
+            bestMoves.length = 0;
+            bestMoves.push([i, j]);
+          } else if (value === best) {
+            bestMoves.push([i, j]);
+          }
+        }
+      }
+    }
+
+    if (bestMoves.length === 0) return null;
+    return bestMoves[Math.floor(Math.random() * bestMoves.length)];
+  }
+
+  minMax(board, depth, alpha, beta, isMax) {
+    if (board.isWinner(this.tile))     return 10 - depth;
+    if (board.isWinner(this.opponent)) return -10 + depth;
+    if (board.isFilled())              return 0;
+
+    if (isMax) {
+      let low = -Infinity;
+      outer:
+      for (let i = 0; i < BOARD_SIZE; i++) {
+        for (let j = 0; j < BOARD_SIZE; j++) {
+          if (board.setTile(i, j, this.tile)) {
+            low = Math.max(low, this.minMax(board, depth + 1, alpha, beta, false));
+            alpha = Math.max(low, alpha);
+            board.clearTile(i, j);
+            if (alpha >= beta) break outer;
+          }
+        }
+      }
+      return low;
+    } else {
+      let high = Infinity;
+      outer:
+      for (let i = 0; i < BOARD_SIZE; i++) {
+        for (let j = 0; j < BOARD_SIZE; j++) {
+          if (board.setTile(i, j, this.opponent)) {
+            high = Math.min(high, this.minMax(board, depth + 1, alpha, beta, true));
+            beta = Math.min(high, beta);
+            board.clearTile(i, j);
+            if (alpha >= beta) break outer;
+          }
+        }
+      }
+      return high;
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  GAME UI
+// ═══════════════════════════════════════════════════════════════
+let gameBoard, botO, botX;
+let currentTile = TILE.X;
+let gameOver = false;
+let scores = { X: 0, O: 0, tie: 0 };
+let gameMode = 'hvb'; // hvb | bvb | hvh
+let moveLog = [];
+let gameRunning = false;
+
+function setMode(mode) {
+  gameMode = mode;
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('btn-' + mode).classList.add('active');
+  resetGame();
+}
+
+function resetGame() {
+  gameBoard = new TicTacToe();
+  botO = new Bot(TILE.O);
+  botX = new Bot(TILE.X);
+  currentTile = TILE.X;
+  gameOver = false;
+  moveLog = [];
+  gameRunning = false;
+  renderBoard();
+  updateStatus();
+  document.getElementById('move-log').innerHTML = '';
+  document.getElementById('thinking').classList.remove('show');
+
+  if (gameMode === 'bvb') {
+    setTimeout(runBvBTurn, 400);
+  }
+}
+
+function renderBoard(winCells) {
+  const container = document.getElementById('board');
+  container.innerHTML = '';
+  for (let i = 0; i < BOARD_SIZE; i++) {
+    for (let j = 0; j < BOARD_SIZE; j++) {
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      const t = gameBoard.getTile(i, j);
+      if (t === TILE.X) { cell.textContent = 'X'; cell.classList.add('x-cell', 'taken'); }
+      else if (t === TILE.O) { cell.textContent = 'O'; cell.classList.add('o-cell', 'taken'); }
+      if (gameOver || (gameMode === 'bvb') || (gameMode === 'hvb' && currentTile === TILE.O))
+        cell.classList.add('disabled');
+      if (winCells && winCells.some(([r, c]) => r === i && c === j))
+        cell.classList.add('win-cell');
+      cell.onclick = () => humanMove(i, j);
+      container.appendChild(cell);
+    }
+  }
+}
+
+function humanMove(row, col) {
+  if (gameOver || gameRunning) return;
+  if (gameMode === 'bvb') return;
+  if (gameMode === 'hvb' && currentTile !== TILE.X) return;
+
+  if (!gameBoard.setTile(row, col, currentTile)) return;
+  logMove(currentTile, row, col);
+  renderBoard();
+
+  if (checkEnd()) return;
+  currentTile = opposite(currentTile);
+  updateStatus();
+
+  if (gameMode === 'hvb') {
+    setTimeout(botMove, 300);
+  }
+}
+
+function botMove() {
+  if (gameOver) return;
+  document.getElementById('thinking').classList.add('show');
+  renderBoard();
+
+  setTimeout(() => {
+    document.getElementById('thinking').classList.remove('show');
+    const bot = currentTile === TILE.O ? botO : botX;
+    const move = bot.getBestMove(gameBoard);
+    if (move) {
+      gameBoard.setTile(move[0], move[1], currentTile);
+      logMove(currentTile, move[0], move[1]);
+    }
+    renderBoard();
+    if (checkEnd()) return;
+    currentTile = opposite(currentTile);
+    updateStatus();
+  }, 50);
+}
+
+function runBvBTurn() {
+  if (gameOver) return;
+  gameRunning = true;
+  document.getElementById('thinking').classList.add('show');
+  renderBoard();
+
+  setTimeout(() => {
+    document.getElementById('thinking').classList.remove('show');
+    const bot = currentTile === TILE.O ? botO : botX;
+    const move = bot.getBestMove(gameBoard);
+    if (move) {
+      gameBoard.setTile(move[0], move[1], currentTile);
+      logMove(currentTile, move[0], move[1]);
+    }
+    renderBoard();
+    if (checkEnd()) { gameRunning = false; return; }
+    currentTile = opposite(currentTile);
+    updateStatus();
+    gameRunning = false;
+    setTimeout(runBvBTurn, 600);
+  }, 80);
+}
+
+function checkEnd() {
+  const wCells = findWinCells();
+  if (gameBoard.isWinner(TILE.X)) {
+    scores.X++;
+    gameOver = true;
+    renderBoard(wCells);
+    setStatus('<span class="won-x">X wins!</span>');
+    updateScores();
+    return true;
+  }
+  if (gameBoard.isWinner(TILE.O)) {
+    scores.O++;
+    gameOver = true;
+    renderBoard(wCells);
+    setStatus('<span class="won-o">O wins!</span>');
+    updateScores();
+    return true;
+  }
+  if (gameBoard.isFilled()) {
+    scores.tie++;
+    gameOver = true;
+    setStatus('Draw — perfect play!');
+    updateScores();
+    return true;
+  }
+  return false;
+}
+
+function findWinCells() {
+  const b = gameBoard.board, N = 3;
+  for (const t of [TILE.X, TILE.O]) {
+    for (let i = 0; i < N; i++)
+      if (b[i].every(c => c === t)) return [[i,0],[i,1],[i,2]];
+    for (let j = 0; j < N; j++)
+      if ([0,1,2].every(i => b[i][j] === t)) return [[0,j],[1,j],[2,j]];
+    if ([0,1,2].every(i => b[i][i] === t)) return [[0,0],[1,1],[2,2]];
+    if ([0,1,2].every(i => b[i][N-1-i] === t)) return [[0,2],[1,1],[2,0]];
+  }
+  return null;
+}
+
+function setStatus(html) { document.getElementById('status').innerHTML = html; }
+function updateStatus() {
+  if (gameOver) return;
+  const who = gameMode === 'hvb'
+    ? (currentTile === TILE.X ? 'Your turn — play X' : 'AI is playing O…')
+    : gameMode === 'hvh'
+    ? `${currentTile}'s turn`
+    : `AI playing ${currentTile}…`;
+  setStatus(who);
+}
+function updateScores() {
+  document.getElementById('score-x').textContent = scores.X;
+  document.getElementById('score-o').textContent = scores.O;
+  document.getElementById('score-tie').textContent = scores.tie;
+}
+function logMove(tile, row, col) {
+  const cls = tile === TILE.X ? 'log-x' : 'log-o';
+  moveLog.push(`<span class="${cls}">${tile}</span> → (${row},${col})`);
+  const log = document.getElementById('move-log');
+  log.innerHTML = moveLog.slice(-20).join('<br>');
+  log.scrollTop = log.scrollHeight;
+}
+
+async function autoPlayAll() {
+  for (let i = 0; i < 10; i++) {
+    setMode('bvb');
+    await new Promise(r => setTimeout(r, 3500));
+  }
+}
+
+// Init game on load
+resetGame();
+
+// ═══════════════════════════════════════════════════════════════
+//  TEST SUITE
+// ═══════════════════════════════════════════════════════════════
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  btn.classList.add('active');
+}
+
+// ── Assertion helpers ──
+function assert(cond, msg) {
+  if (!cond) throw new Error(msg || 'Assertion failed');
+}
+function assertEqual(a, b, msg) {
+  if (a !== b) throw new Error(msg || `Expected ${JSON.stringify(b)}, got ${JSON.stringify(a)}`);
+}
+function assertNull(v, msg) {
+  if (v !== null) throw new Error(msg || `Expected null, got ${JSON.stringify(v)}`);
+}
+function assertNotNull(v, msg) {
+  if (v === null || v === undefined) throw new Error(msg || 'Expected non-null');
+}
+function assertArrayEqual(a, b, msg) {
+  if (JSON.stringify(a) !== JSON.stringify(b))
+    throw new Error(msg || `Expected ${JSON.stringify(b)}, got ${JSON.stringify(a)}`);
+}
+
+// ── Test definitions ──
+const suites = [
+  {
+    name: 'Board Construction & State',
+    tests: [
+      {
+        name: 'New board is fully empty',
+        desc: 'All 9 cells initialize to SPACE (mirrors TicTacToe constructor).',
+        fn() {
+          const b = new TicTacToe();
+          for (let i = 0; i < 3; i++)
+            for (let j = 0; j < 3; j++)
+              assertEqual(b.getTile(i, j), TILE.SPACE, `Cell (${i},${j}) should be SPACE`);
+        }
+      },
+      {
+        name: 'Deep-copy constructor duplicates board state',
+        desc: 'Changes to the copy must not affect the original.',
+        fn() {
+          const orig = new TicTacToe();
+          orig.setTile(0, 0, TILE.X);
+          const copy = new TicTacToe(orig);
+          assertEqual(copy.getTile(0, 0), TILE.X);
+          copy.setTile(1, 1, TILE.O);
+          assertEqual(orig.getTile(1, 1), TILE.SPACE, 'Original must be unaffected');
+        }
+      },
+      {
+        name: 'clearBoard resets all tiles to SPACE',
+        desc: 'After placing tiles, clearBoard should restore empty state.',
+        fn() {
+          const b = new TicTacToe();
+          b.setTile(0, 0, TILE.X); b.setTile(1, 1, TILE.O); b.setTile(2, 2, TILE.X);
+          b.clearBoard();
+          for (let i = 0; i < 3; i++)
+            for (let j = 0; j < 3; j++)
+              assertEqual(b.getTile(i, j), TILE.SPACE);
+        }
+      }
+    ]
+  },
+  {
+    name: 'setTile / getTile / clearTile',
+    tests: [
+      {
+        name: 'setTile returns true for valid empty cell',
+        desc: 'Setting a SPACE cell should succeed and persist.',
+        fn() {
+          const b = new TicTacToe();
+          assert(b.setTile(0, 0, TILE.X));
+          assertEqual(b.getTile(0, 0), TILE.X);
+        }
+      },
+      {
+        name: 'setTile returns false for occupied cell',
+        desc: 'Overwriting an existing tile must be rejected.',
+        fn() {
+          const b = new TicTacToe();
+          b.setTile(1, 1, TILE.X);
+          assert(!b.setTile(1, 1, TILE.O), 'Should fail on occupied cell');
+          assertEqual(b.getTile(1, 1), TILE.X, 'Original tile preserved');
+        }
+      },
+      {
+        name: 'setTile returns false for negative row/col',
+        desc: 'Out-of-bounds (negative) inputs are rejected.',
+        fn() {
+          const b = new TicTacToe();
+          assert(!b.setTile(-1, 0, TILE.X));
+          assert(!b.setTile(0, -1, TILE.X));
+        }
+      },
+      {
+        name: 'setTile returns false for row/col >= BOARD_SIZE',
+        desc: 'Out-of-bounds (over-limit) inputs are rejected.',
+        fn() {
+          const b = new TicTacToe();
+          assert(!b.setTile(3, 0, TILE.X));
+          assert(!b.setTile(0, 3, TILE.X));
+          assert(!b.setTile(99, 99, TILE.X));
+        }
+      },
+      {
+        name: 'getTile returns null for out-of-bounds',
+        desc: 'Java returns null; JS port mirrors that.',
+        fn() {
+          const b = new TicTacToe();
+          assertNull(b.getTile(-1, 0));
+          assertNull(b.getTile(3, 0));
+          assertNull(b.getTile(0, -1));
+          assertNull(b.getTile(0, 3));
+        }
+      },
+      {
+        name: 'clearTile resets a cell to SPACE',
+        desc: 'After clearing, the cell should accept a new tile.',
+        fn() {
+          const b = new TicTacToe();
+          b.setTile(2, 2, TILE.O);
+          b.clearTile(2, 2);
+          assertEqual(b.getTile(2, 2), TILE.SPACE);
+          assert(b.setTile(2, 2, TILE.X), 'Should accept new tile after clear');
+        }
+      }
+    ]
+  },
+  {
+    name: 'isFilled',
+    tests: [
+      {
+        name: 'isFilled is false on empty board',
+        fn() { assert(!new TicTacToe().isFilled()); }
+      },
+      {
+        name: 'isFilled is false with one empty cell',
+        fn() {
+          const b = new TicTacToe();
+          for (let i = 0; i < 3; i++)
+            for (let j = 0; j < 3; j++)
+              if (!(i === 2 && j === 2)) b.setTile(i, j, TILE.X);
+          assert(!b.isFilled());
+        }
+      },
+      {
+        name: 'isFilled is true when all 9 cells are occupied',
+        fn() {
+          const b = new TicTacToe();
+          // Tie game layout: X O X / O X O / O X O
+          const layout = [[TILE.X,TILE.O,TILE.X],[TILE.O,TILE.X,TILE.O],[TILE.O,TILE.X,TILE.O]];
+          layout.forEach((row, i) => row.forEach((t, j) => b.setTile(i, j, t)));
+          assert(b.isFilled());
+        }
+      }
+    ]
+  },
+  {
+    name: 'Win Detection — isWinner',
+    tests: [
+      {
+        name: 'No winner on empty board',
+        fn() {
+          const b = new TicTacToe();
+          assert(!b.isWinner(TILE.X));
+          assert(!b.isWinner(TILE.O));
+        }
+      },
+      {
+        name: 'Detects top-row win',
+        fn() {
+          const b = new TicTacToe();
+          b.setTile(0,0,TILE.X); b.setTile(0,1,TILE.X); b.setTile(0,2,TILE.X);
+          assert(b.isWinner(TILE.X));
+          assert(!b.isWinner(TILE.O));
+        }
+      },
+      {
+        name: 'Detects middle-row win',
+        fn() {
+          const b = new TicTacToe();
+          b.setTile(1,0,TILE.O); b.setTile(1,1,TILE.O); b.setTile(1,2,TILE.O);
+          assert(b.isWinner(TILE.O));
+        }
+      },
+      {
+        name: 'Detects bottom-row win',
+        fn() {
+          const b = new TicTacToe();
+          b.setTile(2,0,TILE.X); b.setTile(2,1,TILE.X); b.setTile(2,2,TILE.X);
+          assert(b.isWinner(TILE.X));
+        }
+      },
+      {
+        name: 'Detects left-column win',
+        fn() {
+          const b = new TicTacToe();
+          b.setTile(0,0,TILE.O); b.setTile(1,0,TILE.O); b.setTile(2,0,TILE.O);
+          assert(b.isWinner(TILE.O));
+        }
+      },
+      {
+        name: 'Detects middle-column win',
+        fn() {
+          const b = new TicTacToe();
+          b.setTile(0,1,TILE.X); b.setTile(1,1,TILE.X); b.setTile(2,1,TILE.X);
+          assert(b.isWinner(TILE.X));
+        }
+      },
+      {
+        name: 'Detects right-column win',
+        fn() {
+          const b = new TicTacToe();
+          b.setTile(0,2,TILE.O); b.setTile(1,2,TILE.O); b.setTile(2,2,TILE.O);
+          assert(b.isWinner(TILE.O));
+        }
+      },
+      {
+        name: 'Detects main diagonal win (↘)',
+        fn() {
+          const b = new TicTacToe();
+          b.setTile(0,0,TILE.X); b.setTile(1,1,TILE.X); b.setTile(2,2,TILE.X);
+          assert(b.isWinner(TILE.X));
+        }
+      },
+      {
+        name: 'Detects anti-diagonal win (↙)',
+        fn() {
+          const b = new TicTacToe();
+          b.setTile(0,2,TILE.O); b.setTile(1,1,TILE.O); b.setTile(2,0,TILE.O);
+          assert(b.isWinner(TILE.O));
+        }
+      },
+      {
+        name: 'No winner in drawn board',
+        fn() {
+          const b = new TicTacToe();
+          // X O X / O X O / O X O  — no winner
+          [[TILE.X,TILE.O,TILE.X],[TILE.O,TILE.X,TILE.O],[TILE.O,TILE.X,TILE.O]]
+            .forEach((row,i) => row.forEach((t,j) => b.setTile(i,j,t)));
+          assert(!b.isWinner(TILE.X));
+          assert(!b.isWinner(TILE.O));
+        }
+      },
+      {
+        name: 'Two X in a row is not a win',
+        fn() {
+          const b = new TicTacToe();
+          b.setTile(0,0,TILE.X); b.setTile(0,1,TILE.X);
+          assert(!b.isWinner(TILE.X));
+        }
+      }
+    ]
+  },
+  {
+    name: 'Minimax Score — Terminal States',
+    tests: [
+      {
+        name: 'minMax returns 10 when bot tile has already won',
+        desc: 'Depth 0, bot won → score = 10 − 0 = 10.',
+        fn() {
+          const bot = new Bot(TILE.O);
+          const b = new TicTacToe();
+          b.setTile(0,0,TILE.O); b.setTile(0,1,TILE.O); b.setTile(0,2,TILE.O);
+          assertEqual(bot.minMax(b, 0, -Infinity, Infinity, false), 10);
+        }
+      },
+      {
+        name: 'minMax returns -10 when opponent has already won',
+        desc: 'Depth 0, opponent won → score = −10 + 0 = −10.',
+        fn() {
+          const bot = new Bot(TILE.O);
+          const b = new TicTacToe();
+          b.setTile(0,0,TILE.X); b.setTile(0,1,TILE.X); b.setTile(0,2,TILE.X);
+          assertEqual(bot.minMax(b, 0, -Infinity, Infinity, false), -10);
+        }
+      },
+      {
+        name: 'minMax returns 0 for a full drawn board',
+        fn() {
+          const bot = new Bot(TILE.O);
+          const b = new TicTacToe();
+          [[TILE.X,TILE.O,TILE.X],[TILE.O,TILE.X,TILE.O],[TILE.O,TILE.X,TILE.O]]
+            .forEach((row,i) => row.forEach((t,j) => b.setTile(i,j,t)));
+          assertEqual(bot.minMax(b, 0, -Infinity, Infinity, false), 0);
+        }
+      },
+      {
+        name: 'Deeper wins score lower (encourages fast wins)',
+        desc: 'Win at depth 1 → 9; win at depth 3 → 7.',
+        fn() {
+          const bot = new Bot(TILE.O);
+          const b = new TicTacToe();
+          b.setTile(0,0,TILE.O); b.setTile(0,1,TILE.O); b.setTile(0,2,TILE.O);
+          assertEqual(bot.minMax(b, 1, -Infinity, Infinity, false), 9);
+          assertEqual(bot.minMax(b, 3, -Infinity, Infinity, false), 7);
+        }
+      },
+      {
+        name: 'Deeper losses score higher (penalizes fast losses less)',
+        desc: 'Loss at depth 0 → −10; loss at depth 2 → −8.',
+        fn() {
+          const bot = new Bot(TILE.O);
+          const b = new TicTacToe();
+          b.setTile(0,0,TILE.X); b.setTile(0,1,TILE.X); b.setTile(0,2,TILE.X);
+          assertEqual(bot.minMax(b, 0, -Infinity, Infinity, false), -10);
+          assertEqual(bot.minMax(b, 2, -Infinity, Infinity, false), -8);
+        }
+      }
+    ]
+  },
+  {
+    name: 'AI Strategy — getBestMove',
+    tests: [
+      {
+        name: 'AI (O) takes immediate winning move',
+        desc: 'With O at (1,0) and (1,1), AI must play (1,2) to win.',
+        fn() {
+          const bot = new Bot(TILE.O);
+          const b = new TicTacToe();
+          b.setTile(1,0,TILE.O); b.setTile(1,1,TILE.O);
+          b.setTile(0,0,TILE.X); b.setTile(2,2,TILE.X);
+          const move = bot.getBestMove(b);
+          assertArrayEqual(move, [1,2], 'Must complete winning row');
+        }
+      },
+      {
+        name: 'AI (O) blocks opponent winning threat',
+        desc: 'X at (0,0) and (0,1) — O must block at (0,2).',
+        fn() {
+          const bot = new Bot(TILE.O);
+          const b = new TicTacToe();
+          b.setTile(0,0,TILE.X); b.setTile(0,1,TILE.X);
+          b.setTile(2,2,TILE.O);
+          const move = bot.getBestMove(b);
+          assertArrayEqual(move, [0,2], 'Must block opponent row');
+        }
+      },
+      {
+        name: 'AI (X) takes immediate winning move',
+        desc: 'X at (0,0)(1,1), AI must play (2,2) diagonal win.',
+        fn() {
+          const bot = new Bot(TILE.X);
+          const b = new TicTacToe();
+          b.setTile(0,0,TILE.X); b.setTile(1,1,TILE.X);
+          b.setTile(0,1,TILE.O); b.setTile(0,2,TILE.O);
+          const move = bot.getBestMove(b);
+          assertArrayEqual(move, [2,2], 'Must complete diagonal');
+        }
+      },
+      {
+        name: 'AI (O) blocks diagonal threat',
+        desc: 'X at (0,0)(1,1) — O must block at (2,2).',
+        fn() {
+          const bot = new Bot(TILE.O);
+          const b = new TicTacToe();
+          b.setTile(0,0,TILE.X); b.setTile(1,1,TILE.X);
+          b.setTile(0,2,TILE.O);
+          const move = bot.getBestMove(b);
+          assertArrayEqual(move, [2,2], 'Must block diagonal');
+        }
+      },
+      {
+        name: 'AI (O) blocks column threat',
+        desc: 'X at (0,2)(1,2) — O must block at (2,2).',
+        fn() {
+          const bot = new Bot(TILE.O);
+          const b = new TicTacToe();
+          b.setTile(0,2,TILE.X); b.setTile(1,2,TILE.X);
+          b.setTile(0,0,TILE.O);
+          const move = bot.getBestMove(b);
+          assertArrayEqual(move, [2,2], 'Must block column');
+        }
+      },
+      {
+        name: 'AI prefers win over block when both exist',
+        desc: 'O can win at (2,0); X threat at (2,2). AI must win.',
+        fn() {
+          const bot = new Bot(TILE.O);
+          const b = new TicTacToe();
+          b.setTile(0,0,TILE.O); b.setTile(1,0,TILE.O); // col 0 — O can win at (2,0)
+          b.setTile(0,2,TILE.X); b.setTile(1,2,TILE.X); // col 2 — X threatens (2,2)
+          const move = bot.getBestMove(b);
+          assertArrayEqual(move, [2,0], 'Win beats block');
+        }
+      },
+      {
+        name: 'getBestMove returns null on full board',
+        desc: 'No moves possible on filled board.',
+        fn() {
+          const bot = new Bot(TILE.O);
+          const b = new TicTacToe();
+          [[TILE.X,TILE.O,TILE.X],[TILE.O,TILE.X,TILE.O],[TILE.O,TILE.X,TILE.O]]
+            .forEach((row,i) => row.forEach((t,j) => b.setTile(i,j,t)));
+          assertNull(bot.getBestMove(b));
+        }
+      }
+    ]
+  },
+  {
+    name: 'Alpha-Beta Pruning Consistency',
+    tests: [
+      {
+        name: 'α-β produces same score as plain minimax (empty board)',
+        desc: 'Alpha-beta with and without pruning must agree on root score.',
+        fn() {
+          const bot = new Bot(TILE.O);
+          const b = new TicTacToe();
+          // Run with pruning (normal)
+          b.setTile(0,0,TILE.O);
+          const scoreAB = bot.minMax(b, 0, -Infinity, Infinity, false);
+          b.clearTile(0,0);
+
+          // Run without pruning (wide bounds that never cut off)
+          // We use a bot variant with no cutoff
+          function minMaxNoCut(board, depth, isMax, botTile) {
+            const opp = opposite(botTile);
+            if (board.isWinner(botTile)) return 10 - depth;
+            if (board.isWinner(opp))    return -10 + depth;
+            if (board.isFilled())       return 0;
+            let val = isMax ? -Infinity : Infinity;
+            for (let i = 0; i < 3; i++) {
+              for (let j = 0; j < 3; j++) {
+                if (board.setTile(i, j, isMax ? botTile : opp)) {
+                  const v = minMaxNoCut(board, depth+1, !isMax, botTile);
+                  val = isMax ? Math.max(val,v) : Math.min(val,v);
+                  board.clearTile(i, j);
+                }
+              }
+            }
+            return val;
+          }
+
+          b.setTile(0,0,TILE.O);
+          const scoreNoCut = minMaxNoCut(b, 0, false, TILE.O);
+          b.clearTile(0,0);
+
+          assertEqual(scoreAB, scoreNoCut,
+            `α-β score ${scoreAB} must equal no-cut score ${scoreNoCut}`);
+        }
+      },
+      {
+        name: 'α-β produces same score from mid-game position',
+        fn() {
+          const bot = new Bot(TILE.X);
+          const b = new TicTacToe();
+          b.setTile(0,0,TILE.X); b.setTile(1,1,TILE.O); b.setTile(2,2,TILE.X);
+          b.setTile(0,1,TILE.O);
+          b.setTile(1,0,TILE.X);
+
+          function minMaxNoCut(board, depth, isMax, botTile) {
+            const opp = opposite(botTile);
+            if (board.isWinner(botTile)) return 10 - depth;
+            if (board.isWinner(opp))    return -10 + depth;
+            if (board.isFilled())       return 0;
+            let val = isMax ? -Infinity : Infinity;
+            for (let i = 0; i < 3; i++) {
+              for (let j = 0; j < 3; j++) {
+                if (board.setTile(i, j, isMax ? botTile : opp)) {
+                  const v = minMaxNoCut(board, depth+1, !isMax, botTile);
+                  val = isMax ? Math.max(val,v) : Math.min(val,v);
+                  board.clearTile(i, j);
+                }
+              }
+            }
+            return val;
+          }
+
+          // Evaluate each possible next move with both approaches
+          for (let i = 0; i < 3; i++) {
+            for (let j = 0; j < 3; j++) {
+              if (b.setTile(i,j,TILE.X)) {
+                const ab = bot.minMax(b, 0, -Infinity, Infinity, false);
+                const nc = minMaxNoCut(b, 0, false, TILE.X);
+                b.clearTile(i,j);
+                assertEqual(ab, nc, `Mismatch at (${i},${j}): α-β=${ab}, no-cut=${nc}`);
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    name: 'AI Invincibility — Never Loses',
+    tests: [
+      {
+        name: 'Optimal AI (O) never loses against any single-move opener',
+        desc: 'For all 9 possible X first moves, AI O must not lose.',
+        fn() {
+          function playGame(firstMove) {
+            const board = new TicTacToe();
+            const bot = new Bot(TILE.O);
+            board.setTile(firstMove[0], firstMove[1], TILE.X);
+
+            let turn = TILE.O;
+            for (let k = 0; k < 9; k++) {
+              if (board.isWinner(TILE.X) || board.isWinner(TILE.O) || board.isFilled()) break;
+              if (turn === TILE.O) {
+                const m = bot.getBestMove(board);
+                if (m) board.setTile(m[0], m[1], TILE.O);
+              } else {
+                // Worst-case human: play first available empty cell
+                const e = board.emptyCells();
+                if (e.length) board.setTile(e[0][0], e[0][1], TILE.X);
+              }
+              turn = opposite(turn);
+            }
+            return board.isWinner(TILE.X) ? 'X' : board.isWinner(TILE.O) ? 'O' : 'draw';
+          }
+
+          for (let i = 0; i < 3; i++) {
+            for (let j = 0; j < 3; j++) {
+              const result = playGame([i, j]);
+              assert(result !== 'X',
+                `AI O lost after X opened at (${i},${j}) — result: ${result}`);
+            }
+          }
+        }
+      },
+      {
+        name: 'AI vs AI always ends in a draw',
+        desc: 'Two optimal players must always tie (game theory proven).',
+        fn() {
+          for (let trial = 0; trial < 5; trial++) {
+            const board = new TicTacToe();
+            const botX2 = new Bot(TILE.X);
+            const botO2 = new Bot(TILE.O);
+            let turn = TILE.X;
+
+            for (let k = 0; k < 9; k++) {
+              if (board.isWinner(TILE.X) || board.isWinner(TILE.O) || board.isFilled()) break;
+              const bot = turn === TILE.X ? botX2 : botO2;
+              const m = bot.getBestMove(board);
+              if (m) board.setTile(m[0], m[1], turn);
+              turn = opposite(turn);
+            }
+
+            assert(!board.isWinner(TILE.X), 'AI X must not win when both play optimally');
+            assert(!board.isWinner(TILE.O), 'AI O must not win when both play optimally');
+            assert(board.isFilled(), 'Board must be full');
+          }
+        }
+      }
+    ]
+  },
+  {
+    name: 'Tile Utilities',
+    tests: [
+      {
+        name: 'opposite(X) === O',
+        fn() { assertEqual(opposite(TILE.X), TILE.O); }
+      },
+      {
+        name: 'opposite(O) === X',
+        fn() { assertEqual(opposite(TILE.O), TILE.X); }
+      },
+      {
+        name: 'TILE enum values are distinct strings',
+        fn() {
+          assert(TILE.X !== TILE.O);
+          assert(TILE.X !== TILE.SPACE);
+          assert(TILE.O !== TILE.SPACE);
+        }
+      }
+    ]
+  }
+];
+
+async function runAllTests() {
+  const btn = document.getElementById('run-btn');
+  btn.disabled = true;
+  btn.textContent = '⏳ Running…';
+
+  const output = document.getElementById('test-output');
+  const summary = document.getElementById('summary');
+  output.innerHTML = '';
+  summary.style.display = 'none';
+
+  let totalPass = 0, totalFail = 0;
+
+  for (const suite of suites) {
+    const section = document.createElement('div');
+    section.className = 'suite-section';
+    section.innerHTML = `<div class="suite-title">${suite.name}</div><div class="test-list" id="list-${suite.name.replace(/\s/g,'_')}"></div>`;
+    output.appendChild(section);
+    const list = section.querySelector('.test-list');
+
+    for (const test of suite.tests) {
+      const item = document.createElement('div');
+      item.className = 'test-item running';
+      item.innerHTML = `
+        <span class="test-icon">⏳</span>
+        <div>
+          <div class="test-name">${test.name}</div>
+          ${test.desc ? `<div class="test-desc">${test.desc}</div>` : ''}
+        </div>`;
+      list.appendChild(item);
+
+      // Yield to allow DOM paint
+      await new Promise(r => setTimeout(r, 0));
+
+      let pass = false, errMsg = '';
+      try {
+        test.fn();
+        pass = true;
+      } catch(e) {
+        errMsg = e.message;
+      }
+
+      if (pass) {
+        totalPass++;
+        item.className = 'test-item pass';
+        item.querySelector('.test-icon').textContent = '✓';
+      } else {
+        totalFail++;
+        item.className = 'test-item fail';
+        item.querySelector('.test-icon').textContent = '✗';
+        item.querySelector('div').insertAdjacentHTML('beforeend',
+          `<div class="test-err">${errMsg}</div>`);
+      }
+    }
+  }
+
+  // Summary
+  const total = totalPass + totalFail;
+  summary.style.display = 'flex';
+  summary.innerHTML = `
+    <span class="summary-pill pill-pass">✓ ${totalPass} passed</span>
+    ${totalFail > 0 ? `<span class="summary-pill pill-fail">✗ ${totalFail} failed</span>` : ''}
+    <span class="summary-pill pill-total">${total} total</span>
+  `;
+
+  btn.disabled = false;
+  btn.textContent = totalFail === 0
+    ? `✓ All ${total} tests passed`
+    : `▶ Re-run (${totalFail} failed)`;
+}
+</script>
+</body>
+</html>
